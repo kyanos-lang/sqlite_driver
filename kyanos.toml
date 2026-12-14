@@ -1,0 +1,16 @@
+[package]
+name = "sqlite"
+version = "0.2.0"
+entry = "src/lib.kya"
+kyanos = "1.0.105"
+repository = "github.com/kyanos-lang/sqlite_driver"
+
+[layout]
+archetype = "library"
+
+[dependencies.app]
+path = "../../kyanoslang_org/kapp"
+# Tip kapp 2.53.7: `db` is opt-in. Consumers (e.g. TXRoutes) must also enable `db`
+# on their app dep so feature unification keeps Migration / PoolMetrics visible.
+default-features = false
+features = ["db"]

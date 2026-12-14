@@ -1,0 +1,438 @@
+//! SQLite embedded engine (native; requires libsqlite3 at link time).
+//!
+//! Owns `Db`/`Stmt`/`open` for the `sqlite` package (KYANOS-344). Implements
+//! `std::db::sql::{Connection,Statement}`; inherent APIs use `SimpleError`.
+
+import std::bytes::slice_ptr;
+import std::db::error::StoreError;
+import std::db::error::from_simple;
+import std::db::sql::Connection;
+import std::db::sql::Statement;
+import std::drop::Drop;
+import std::error::error_from_code;
+import std::error::SimpleError;
+import std::error::ErrorKind;
+import std::option::Option;
+import std::result::Result;
+import std::str::ffi_view;
+import std::vec::Vec;
+import std::vec::with_capacity;
+
+extern "C" fn kyanos_sqlite_open(path: string) -> i32;
+extern "C" fn kyanos_sqlite_close(db: i32);
+extern "C" fn kyanos_sqlite_exec(db: i32, sql: string) -> i32;
+extern "C" fn kyanos_sqlite_prepare(db: i32, sql: string) -> i32;
+extern "C" fn kyanos_sqlite_finalize(stmt: i32);
+extern "C" fn kyanos_sqlite_bind_i32(stmt: i32, index: i32, value: i32) -> i32;
+extern "C" fn kyanos_sqlite_bind_blob(stmt: i32, index: i32, ptr: usize, blob_len: usize) -> i32;
+extern "C" fn kyanos_sqlite_bind_text(stmt: i32, index: i32, value: string) -> i32;
+extern "C" fn kyanos_sqlite_step(stmt: i32) -> i32;
+extern "C" fn kyanos_sqlite_reset(stmt: i32) -> i32;
+extern "C" fn kyanos_sqlite_column_i32(stmt: i32, col: i32) -> i32;
+extern "C" fn kyanos_sqlite_column_text(stmt: i32, col: i32) -> string;
+extern "C" fn kyanos_sqlite_column_blob_size(stmt: i32, col: i32) -> i32;
+extern "C" fn kyanos_sqlite_column_blob_into(stmt: i32, col: i32, out_ptr: usize, out_cap: usize) -> i32;
+extern "C" fn kyanos_sqlite_last_insert_rowid(db: i32) -> i64;
+
+/// SQLite database.
+pub struct Db {
+    pub id: i32,
+    pub transaction_state: i32,
+}
+
+/// SQLite statement.
+pub struct Stmt {
+    pub id: i32,
+}
+
+/// Create a simple error from a code.
+fn db_err(code: i32) -> SimpleError {
+    return error_from_code(ErrorKind::Other(), code);
+}
+
+/// Drop a SQLite database.
+impl Drop for Db {
+    fn drop(&mut self) {
+        if self.id != 0 {
+            kyanos_sqlite_close(self.id);
+            self.id = 0;
+        }
+    }
+}
+
+/// Drop a SQLite statement.
+impl Drop for Stmt {
+    fn drop(&mut self) {
+        if self.id != 0 {
+            kyanos_sqlite_finalize(self.id);
+            self.id = 0;
+        }
+    }
+}
+
+/// Create a successful result with unit type.
+fn ok_unit() -> Result<(), SimpleError> {
+    let ok: Result<(), SimpleError> = Result::Ok(());
+    return ok;
+}
+
+/// Create a failed result with unit type.
+fn err_unit(code: i32) -> Result<(), SimpleError> {
+    let err: Result<(), SimpleError> = Result::Err(db_err(code));
+    return err;
+}
+
+/// Create a failed result with i32 type.
+fn err_step(code: i32) -> Result<i32, SimpleError> {
+    let err: Result<i32, SimpleError> = Result::Err(db_err(code));
+    return err;
+}
+
+/// Require the database to be open.
+fn require_open(id: i32) -> Result<(), SimpleError> {
+    if id == 0 {
+        return err_unit(2);
+    }
+    return ok_unit();
+}
+
+fn db_close(db: &mut Db) {
+    if db.id != 0 {
+        if db.transaction_state != 0 {
+            let _ = kyanos_sqlite_exec(db.id, "ROLLBACK");
+            db.transaction_state = 0;
+        }
+        kyanos_sqlite_close(db.id);
+        db.id = 0;
+    }
+}
+
+fn db_exec_id(id: i32, sql: &str) -> Result<(), SimpleError> {
+    match require_open(id) {
+        Err(error) => {
+            return Result::Err(error);
+        }
+        Ok(_) => {}
+    };
+    let rc = kyanos_sqlite_exec(id, ffi_view(sql));
+    if rc != 0 {
+        return err_unit(-rc);
+    }
+    return ok_unit();
+}
+
+fn db_begin(db: &mut Db, sql: &str) -> Result<(), SimpleError> {
+    match require_open(db.id) {
+        Err(error) => {
+            return Result::Err(error);
+        }
+        Ok(_) => {}
+    };
+    if db.transaction_state != 0 {
+        return err_unit(3);
+    }
+    match db_exec_id(db.id, sql) {
+        Err(error) => {
+            return Result::Err(error);
+        }
+        Ok(_) => {
+            db.transaction_state = 1;
+            return ok_unit();
+        }
+    };
+}
+
+fn db_end(db: &mut Db, sql: &str) -> Result<(), SimpleError> {
+    match require_open(db.id) {
+        Err(error) => {
+            return Result::Err(error);
+        }
+        Ok(_) => {}
+    };
+    if db.transaction_state == 0 {
+        return err_unit(4);
+    }
+    match db_exec_id(db.id, sql) {
+        Err(error) => {
+            return Result::Err(error);
+        }
+        Ok(_) => {
+            db.transaction_state = 0;
+            return ok_unit();
+        }
+    };
+}
+
+fn stmt_bind_i32(stmt: &Stmt, index: i32, value: i32) -> Result<(), SimpleError> {
+    let rc = kyanos_sqlite_bind_i32(stmt.id, index, value);
+    if rc != 0 {
+        return err_unit(-rc);
+    }
+    return ok_unit();
+}
+
+fn stmt_bind_blob(stmt: &Stmt, index: i32, data: &[u8]) -> Result<(), SimpleError> {
+    let rc = kyanos_sqlite_bind_blob(stmt.id, index, slice_ptr(data), len(data));
+    if rc != 0 {
+        return err_unit(-rc);
+    }
+    return ok_unit();
+}
+
+fn stmt_bind_text(stmt: &Stmt, index: i32, value: &str) -> Result<(), SimpleError> {
+    let rc = kyanos_sqlite_bind_text(stmt.id, index, ffi_view(value));
+    if rc != 0 {
+        return err_unit(-rc);
+    }
+    return ok_unit();
+}
+
+fn stmt_step(stmt: &Stmt) -> Result<i32, SimpleError> {
+    let rc = kyanos_sqlite_step(stmt.id);
+    if rc < 0 {
+        return err_step(-rc);
+    }
+    let ok: Result<i32, SimpleError> = Result::Ok(rc);
+    return ok;
+}
+
+fn stmt_reset(stmt: &Stmt) -> Result<(), SimpleError> {
+    let rc = kyanos_sqlite_reset(stmt.id);
+    if rc != 0 {
+        return err_unit(-rc);
+    }
+    return ok_unit();
+}
+
+fn stmt_column_blob(stmt: &Stmt, col: i32) -> Option<Vec<u8>> {
+    let sz = kyanos_sqlite_column_blob_size(stmt.id, col);
+    if sz <= 0 {
+        let none: Option<Vec<u8>> = Option::None();
+        return none;
+    }
+    let cap = sz as usize;
+    let mut out = with_capacity<u8>(cap);
+    unsafe {
+        let n = kyanos_sqlite_column_blob_into(stmt.id, col, out.raw_ptr(), cap);
+        if n <= 0 {
+            let none: Option<Vec<u8>> = Option::None();
+            return none;
+        }
+        out.set_len(n as usize);
+    }
+    return Option::Some(out);
+}
+
+fn map_unit(res: Result<(), SimpleError>) -> Result<(), StoreError> {
+    match res {
+        Err(e) => {
+            return Result::Err(from_simple(e));
+        }
+        Ok(_) => {
+            return Result::Ok(());
+        }
+    };
+}
+
+fn map_step(res: Result<i32, SimpleError>) -> Result<i32, StoreError> {
+    match res {
+        Err(e) => {
+            return Result::Err(from_simple(e));
+        }
+        Ok(v) => {
+            return Result::Ok(v);
+        }
+    };
+}
+
+/// Open a SQLite database file at `path`.
+pub fn open(path: &str) -> Result<Db, SimpleError> {
+    let raw = kyanos_sqlite_open(ffi_view(path));
+    if raw == 0 {
+        return Result::Err(db_err(1));
+    }
+    return Result::Ok(Db {
+        id: raw,
+        transaction_state: 0,
+    });
+}
+
+/// SQLite database methods.
+impl Db {
+    /// Return the opaque native handle for an explicit adapter boundary.
+    /// The caller must not use it after `close`.
+    pub fn raw_handle(&self) -> i32 {
+        return self.id;
+    }
+
+    /// Transfer ownership of the native handle to an explicit adapter.
+    pub fn take_handle(&mut self) -> i32 {
+        let handle = self.id;
+        self.id = 0;
+        self.transaction_state = 0;
+        return handle;
+    }
+
+    pub fn is_open(&self) -> bool {
+        return self.id != 0;
+    }
+
+    /// Close the database immediately. Drop remains idempotent.
+    pub fn close(&mut self) {
+        db_close(self);
+    }
+
+    pub fn in_transaction(&self) -> bool {
+        return self.transaction_state != 0;
+    }
+
+    pub fn begin_transaction(&mut self) -> Result<(), SimpleError> {
+        return db_begin(self, "BEGIN");
+    }
+
+    pub fn begin_immediate_transaction(&mut self) -> Result<(), SimpleError> {
+        return db_begin(self, "BEGIN IMMEDIATE");
+    }
+
+    pub fn commit_transaction(&mut self) -> Result<(), SimpleError> {
+        return db_end(self, "COMMIT");
+    }
+
+    pub fn rollback_transaction(&mut self) -> Result<(), SimpleError> {
+        return db_end(self, "ROLLBACK");
+    }
+
+    /// Execute an SQL statement.
+    pub fn exec(&self, sql: &str) -> Result<(), SimpleError> {
+        return db_exec_id(self.id, sql);
+    }
+
+    /// Prepare a SQL statement.
+    pub fn prepare(&self, sql: &str) -> Result<Stmt, SimpleError> {
+        match require_open(self.id) {
+            Err(error) => {
+                return Result::Err(error);
+            }
+            Ok(_) => {}
+        };
+        let raw = kyanos_sqlite_prepare(self.id, ffi_view(sql));
+        if raw == 0 {
+            return Result::Err(db_err(1));
+        }
+        return Result::Ok(Stmt { id: raw });
+    }
+
+    /// Get the rowid of the last inserted row.
+    pub fn last_insert_rowid(&self) -> i64 {
+        return kyanos_sqlite_last_insert_rowid(self.id);
+    }
+}
+
+/// SQLite statement methods.
+impl Stmt {
+    /// Bind an i32 value to a parameter.
+    pub fn bind_i32(&self, index: i32, value: i32) -> Result<(), SimpleError> {
+        return stmt_bind_i32(self, index, value);
+    }
+
+    /// Bind a blob value to a parameter.
+    pub fn bind_blob(&self, index: i32, data: &[u8]) -> Result<(), SimpleError> {
+        return stmt_bind_blob(self, index, data);
+    }
+
+    /// Bind a text value to a parameter.
+    pub fn bind_text(&self, index: i32, value: &str) -> Result<(), SimpleError> {
+        return stmt_bind_text(self, index, value);
+    }
+
+    /// Returns 1 when a row is available, 0 when done, Err on failure.
+    pub fn step(&self) -> Result<i32, SimpleError> {
+        return stmt_step(self);
+    }
+
+    /// Reset the statement.
+    pub fn reset(&self) -> Result<(), SimpleError> {
+        return stmt_reset(self);
+    }
+
+    /// Get an i32 value from a column.
+    pub fn column_i32(&self, col: i32) -> i32 {
+        return kyanos_sqlite_column_i32(self.id, col);
+    }
+
+    /// Get a text value from a column.
+    pub fn column_text(&self, col: i32) -> string {
+        return kyanos_sqlite_column_text(self.id, col);
+    }
+
+    /// Get a blob value from a column.
+    pub fn column_blob(&self, col: i32) -> Option<Vec<u8>> {
+        return stmt_column_blob(self, col);
+    }
+}
+
+/// Semantic SQL connection surface (KYANOS-343).
+impl Connection for Db {
+    fn is_open(&self) -> bool {
+        return self.id != 0;
+    }
+
+    fn close(&mut self) {
+        db_close(self);
+    }
+
+    fn in_transaction(&self) -> bool {
+        return self.transaction_state != 0;
+    }
+
+    fn begin_transaction(&mut self) -> Result<(), StoreError> {
+        return map_unit(db_begin(self, "BEGIN"));
+    }
+
+    fn commit_transaction(&mut self) -> Result<(), StoreError> {
+        return map_unit(db_end(self, "COMMIT"));
+    }
+
+    fn rollback_transaction(&mut self) -> Result<(), StoreError> {
+        return map_unit(db_end(self, "ROLLBACK"));
+    }
+
+    fn exec(&self, sql: &str) -> Result<(), StoreError> {
+        return map_unit(db_exec_id(self.id, sql));
+    }
+}
+
+/// Semantic SQL statement surface (KYANOS-343).
+impl Statement for Stmt {
+    fn bind_i32(&self, index: i32, value: i32) -> Result<(), StoreError> {
+        return map_unit(stmt_bind_i32(self, index, value));
+    }
+
+    fn bind_text(&self, index: i32, value: &str) -> Result<(), StoreError> {
+        return map_unit(stmt_bind_text(self, index, value));
+    }
+
+    fn bind_blob(&self, index: i32, data: &[u8]) -> Result<(), StoreError> {
+        return map_unit(stmt_bind_blob(self, index, data));
+    }
+
+    fn step(&self) -> Result<i32, StoreError> {
+        return map_step(stmt_step(self));
+    }
+
+    fn reset(&self) -> Result<(), StoreError> {
+        return map_unit(stmt_reset(self));
+    }
+
+    fn column_i32(&self, col: i32) -> i32 {
+        return kyanos_sqlite_column_i32(self.id, col);
+    }
+
+    fn column_text(&self, col: i32) -> string {
+        return kyanos_sqlite_column_text(self.id, col);
+    }
+
+    fn column_blob(&self, col: i32) -> Option<Vec<u8>> {
+        return stmt_column_blob(self, col);
+    }
+}

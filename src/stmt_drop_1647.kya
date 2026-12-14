@@ -1,0 +1,61 @@
+//! KYANOS-1647: soft match-arm `Stmt::drop` (sqlite finalize).
+//! Prior soft emitted `@…Stmt_drop` but never called it at scope exit, so a
+//! live prepared statement left SQLITE_LOCKED (-6) on later `DROP TABLE` →
+//! sqlite_driver migration `reset` failed (tip green).
+//!
+//! Verify from `kpkgs/sqlite_driver` (needs `mod engine`):
+//!   soft/tip build src/stmt_drop_1647.kya -o /tmp/stmt_drop_{soft,tip}
+mod std;
+mod engine;
+
+import engine::Db;
+import engine::open;
+import std::io::println;
+import std::process::exit;
+
+fn hold_stmt_then_drop(db: &Db) {
+    match db.prepare("SELECT name FROM sqlite_master") {
+        Err(_) => {
+            println("prep_fail");
+            exit(1);
+        }
+        Ok(st) => {
+            match st.step() {
+                Err(_) => {
+                    println("step_fail");
+                    exit(1);
+                }
+                Ok(_) => {}
+            };
+        }
+    };
+}
+
+fn main() {
+    match open("/tmp/kyanos_stmt_drop_1647.db") {
+        Err(_) => {
+            println("open_fail");
+            exit(1);
+        }
+        Ok(db) => {
+            let _ = db.exec("DROP TABLE IF EXISTS t;");
+            match db.exec("CREATE TABLE t (id INTEGER);") {
+                Err(_) => {
+                    println("create_fail");
+                    exit(1);
+                }
+                Ok(_) => {}
+            };
+            hold_stmt_then_drop(&db);
+            match db.exec("DROP TABLE t;") {
+                Err(_) => {
+                    println("drop_fail");
+                    exit(1);
+                }
+                Ok(_) => {
+                    println("ok");
+                }
+            };
+        }
+    };
+}

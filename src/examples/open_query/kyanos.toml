@@ -1,0 +1,17 @@
+[package]
+name = "sqlite_open_query"
+version = "0.1.0"
+entry = "src/main.kya"
+kyanos = "1.0.105"
+
+[layout]
+archetype = "harness"
+
+[dependencies.sqlite]
+path = "../../.."
+
+# Ensure app::db (PoolMetrics) is on when typechecking the sqlite dep.
+[dependencies.app]
+path = "../../../../../kyanoslang_org/kapp"
+default-features = false
+features = ["db"]

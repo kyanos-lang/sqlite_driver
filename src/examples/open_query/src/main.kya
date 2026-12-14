@@ -1,0 +1,143 @@
+mod std;
+mod sqlite;
+
+import sqlite::open;
+import sqlite::engine::Db;
+import sqlite::engine::Stmt;
+import std::error::SimpleError;
+import std::result::Result;
+import std::str::to_utf8;
+
+fn main() {
+    if !sqlite_smoke() {
+        abort();
+    }
+}
+
+fn sqlite_smoke() -> bool {
+    let path = "/tmp/kyanos_db_sqlite_example.db";
+    let db_res: Result<Db, SimpleError> = open(path);
+    match db_res {
+        Err(_) => {
+            return false;
+        }
+        Ok(db) => {
+            return sqlite_use_db(db);
+        }
+    };
+    return false;
+}
+
+fn sqlite_use_db(db: Db) -> bool {
+    let sql = "CREATE TABLE IF NOT EXISTS t (id INTEGER, name BLOB);";
+    if !code_ok(db.exec(sql)) {
+        return false;
+    }
+    if !sqlite_insert_db(&db) {
+        return false;
+    }
+    return sqlite_select_db(&db);
+}
+
+fn sqlite_insert_db(db: &Db) -> bool {
+    let prep_res = db.prepare("INSERT INTO t (id, name) VALUES (?, ?);");
+    match prep_res {
+        Err(_) => {
+            return false;
+        }
+        Ok(ins) => {
+            return sqlite_insert(ins);
+        }
+    };
+    return false;
+}
+
+fn sqlite_select_db(db: &Db) -> bool {
+    let sel_res = db.prepare("SELECT id, name FROM t WHERE id = ?;");
+    match sel_res {
+        Err(_) => {
+            return false;
+        }
+        Ok(sel) => {
+            return sqlite_select(sel);
+        }
+    };
+    return false;
+}
+
+fn sqlite_insert(ins: Stmt) -> bool {
+    if !code_ok(ins.bind_i32(1, 7)) {
+        return false;
+    }
+    let nm = to_utf8("kyanos");
+    if !code_ok(ins.bind_blob(2, nm.as_slice())) {
+        return false;
+    }
+    match ins.step() {
+        Ok(code) => {
+            return code == 0;
+        }
+        Err(_) => {
+            return false;
+        }
+    };
+    return false;
+}
+
+fn sqlite_select(sel: Stmt) -> bool {
+    if !code_ok(sel.bind_i32(1, 7)) {
+        return false;
+    }
+    if !step_has_row(&sel) {
+        return false;
+    }
+    if sel.column_i32(0) != 7 {
+        return false;
+    }
+    let blob = sel.column_blob(1);
+    if let Some(data) = blob {
+        let expect = to_utf8("kyanos");
+        return bytes_eq(data.as_slice(), expect.as_slice());
+    }
+    return false;
+}
+
+fn step_has_row(sel: &Stmt) -> bool {
+    match sel.step() {
+        Ok(code) => {
+            return code == 1;
+        }
+        Err(_) => {
+            return false;
+        }
+    };
+    return false;
+}
+
+fn code_ok(r: Result<(), SimpleError>) -> bool {
+    match r {
+        Ok(_) => {
+            return true;
+        }
+        Err(_) => {
+            return false;
+        }
+    };
+    return false;
+}
+
+fn bytes_eq(a: &[u8], b: &[u8]) -> bool {
+    let al = len(a);
+    let bl = len(b);
+    if al != bl {
+        return false;
+    }
+    let mut i: i32 = 0;
+    while al > i {
+        if a[i] != b[i] {
+            return false;
+        }
+        i = i + 1;
+    }
+    return true;
+}
