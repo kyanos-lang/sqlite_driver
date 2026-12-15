@@ -1,3 +1,9 @@
+/*
+ * Copyright (c) 2026 Kyanos Language Foundation (KLF) Authors. All rights reserved.
+ * Licensed under either of Apache License 2.0 or MIT, at your option. Licenses are located in the root folder.
+ * https://kyanoslang.org
+ */
+
 //! Explicit pool of reusable native SQLite database handles.
 
 mod std;
@@ -27,12 +33,15 @@ const ERR_POOL_CLOSED: i32 = 2002;
 const ERR_POOL_TIMEOUT: i32 = 2003;
 const ERR_POOL_DRAINING: i32 = 2004;
 
+/// A lease on a SQLite connection.
 pub struct DbLease {
     db: Db,
     active: bool,
     healthy: bool,
 }
 
+/// Create a pool error.
+/// Returns a SimpleError.
 fn pool_error(code: i32) -> SimpleError {
     return error_from_code(ErrorKind::Other(), code);
 }
@@ -51,6 +60,7 @@ pub struct SqlitePool {
 }
 
 /// Open a pool and eagerly create its first connection.
+/// Returns a Result containing a SimpleError or a successful SqlitePool.
 pub fn pool_open(path: string, max: i32) -> Result<SqlitePool, SimpleError> {
     let max_n = resolve_pool_max(max);
     let db = engine_open(path.as_str())?;
@@ -69,6 +79,7 @@ pub fn pool_open(path: string, max: i32) -> Result<SqlitePool, SimpleError> {
     });
 }
 
+/// SqlitePool methods.
 impl SqlitePool {
     /// Acquire a connection, opening another lazily until the configured limit.
     pub fn acquire(&mut self) -> Result<Db, SimpleError> {
@@ -162,6 +173,8 @@ impl SqlitePool {
         return result;
     }
 
+    /// Release a lease.
+    /// Returns a Result containing a SimpleError or a successful Result.
     pub fn release_lease(&mut self, lease: DbLease) -> Result<(), SimpleError> {
         if !lease.active {
             return Result::Err(pool_error(ERR_POOL_CLOSED));
@@ -169,6 +182,8 @@ impl SqlitePool {
         return self.release(lease.db);
     }
 
+    /// Acquire a lease with a timeout.
+    /// Returns a Result containing a SimpleError or a successful DbLease.
     pub fn acquire_with_timeout(&mut self, timeout_ms: i32) -> Result<DbLease, SimpleError> {
         return self.acquire_lease(timeout_ms);
     }
@@ -192,6 +207,7 @@ impl SqlitePool {
     }
 
     /// Stop new leases and wait for checked-out connections to return.
+    /// Returns a Result containing a SimpleError or a successful Result.
     pub fn drain(&mut self, timeout_ms: i32) -> Result<(), SimpleError> {
         if self.live == 0 {
             return Result::Ok(());
@@ -209,10 +225,14 @@ impl SqlitePool {
         return self.close();
     }
 
+    /// Shutdown the pool.
+    /// Returns a Result containing a SimpleError or a successful Result.
     pub fn shutdown(&mut self, timeout_ms: i32) -> Result<(), SimpleError> {
         return self.drain(timeout_ms);
     }
 
+    /// Get the pool metrics.
+    /// Returns a PoolMetrics.
     pub fn metrics(&self) -> PoolMetrics {
         return pool_metrics(
             self.live,
@@ -224,23 +244,37 @@ impl SqlitePool {
         );
     }
 
+    /// Get the maximum pool size.
+    /// Returns an i32.
     pub fn max_size(&self) -> i32 {
         return self.max;
     }
 
+    /// Get the number of idle connections.
+    /// Returns a usize.
     pub fn idle_count(&self) -> usize {
         return self.idle.size();
     }
 
+    /// Get the number of in-use connections.
+    /// Returns an i32.
     pub fn in_use_count(&self) -> i32 {
         return self.in_use;
     }
 }
 
+/// DbLease methods.
 impl DbLease {
+    /// Check if the lease is active.
+    /// Returns a bool.
     pub fn is_active(&self) -> bool { return self.active; }
+
+    /// Check if the lease is healthy.
+    /// Returns a bool.
     pub fn is_healthy(&self) -> bool { return self.active && self.healthy; }
 
+    /// Ping the lease.
+    /// Returns a Result containing a SimpleError or a successful Result.
     pub fn ping(&mut self) -> Result<(), SimpleError> {
         match self.db.exec("SELECT 1") {
             Err(error) => {
@@ -254,17 +288,24 @@ impl DbLease {
         };
     }
 
+    /// Get the database context.
+    /// Returns a &Db.
     pub fn context(&self) -> &Db {
         return &self.db;
     }
 
+    /// Take the database context.
+    /// Returns a Db.
     pub fn take(&mut self) -> Db {
         self.active = false;
         return self.db;
     }
 }
 
+/// Drop SqlitePool.
 impl Drop for SqlitePool {
+    /// Drop the pool.
+    /// Returns a Result containing a SimpleError or a successful Result.
     fn drop(&mut self) {
         let _ = self.close();
     }

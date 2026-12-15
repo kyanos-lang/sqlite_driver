@@ -1,3 +1,9 @@
+/*
+ * Copyright (c) 2026 Kyanos Language Foundation (KLF) Authors. All rights reserved.
+ * Licensed under either of Apache License 2.0 or MIT, at your option. Licenses are located in the root folder.
+ * https://kyanoslang.org
+ */
+
 mod std;
 mod sqlite;
 
@@ -8,12 +14,14 @@ import std::error::SimpleError;
 import std::result::Result;
 import std::str::to_utf8;
 
+/// Main function.
 fn main() {
     if !sqlite_smoke() {
         abort();
     }
 }
 
+/// Smoke test.
 fn sqlite_smoke() -> bool {
     let path = "/tmp/kyanos_db_sqlite_example.db";
     let db_res: Result<Db, SimpleError> = open(path);
@@ -28,6 +36,8 @@ fn sqlite_smoke() -> bool {
     return false;
 }
 
+/// Use the database.
+/// Returns a boolean.
 fn sqlite_use_db(db: Db) -> bool {
     let sql = "CREATE TABLE IF NOT EXISTS t (id INTEGER, name BLOB);";
     if !code_ok(db.exec(sql)) {
@@ -39,6 +49,8 @@ fn sqlite_use_db(db: Db) -> bool {
     return sqlite_select_db(&db);
 }
 
+/// Insert into the database.
+/// Returns a boolean.
 fn sqlite_insert_db(db: &Db) -> bool {
     let prep_res = db.prepare("INSERT INTO t (id, name) VALUES (?, ?);");
     match prep_res {
@@ -52,6 +64,8 @@ fn sqlite_insert_db(db: &Db) -> bool {
     return false;
 }
 
+/// Select from the database.
+/// Returns a boolean.
 fn sqlite_select_db(db: &Db) -> bool {
     let sel_res = db.prepare("SELECT id, name FROM t WHERE id = ?;");
     match sel_res {
@@ -65,6 +79,8 @@ fn sqlite_select_db(db: &Db) -> bool {
     return false;
 }
 
+/// Insert into the database.
+/// Returns a boolean.
 fn sqlite_insert(ins: Stmt) -> bool {
     if !code_ok(ins.bind_i32(1, 7)) {
         return false;
@@ -84,6 +100,8 @@ fn sqlite_insert(ins: Stmt) -> bool {
     return false;
 }
 
+/// Select from the database.
+/// Returns a boolean.
 fn sqlite_select(sel: Stmt) -> bool {
     if !code_ok(sel.bind_i32(1, 7)) {
         return false;
@@ -102,6 +120,8 @@ fn sqlite_select(sel: Stmt) -> bool {
     return false;
 }
 
+/// Check if a step has a row.
+/// Returns a boolean.
 fn step_has_row(sel: &Stmt) -> bool {
     match sel.step() {
         Ok(code) => {
@@ -114,6 +134,8 @@ fn step_has_row(sel: &Stmt) -> bool {
     return false;
 }
 
+/// Check if a result is ok.
+/// Returns a boolean.
 fn code_ok(r: Result<(), SimpleError>) -> bool {
     match r {
         Ok(_) => {
@@ -126,6 +148,8 @@ fn code_ok(r: Result<(), SimpleError>) -> bool {
     return false;
 }
 
+/// Check if two byte slices are equal.
+/// Returns a boolean.
 fn bytes_eq(a: &[u8], b: &[u8]) -> bool {
     let al = len(a);
     let bl = len(b);

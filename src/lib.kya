@@ -1,3 +1,9 @@
+/*
+ * Copyright (c) 2026 Kyanos Language Foundation (KLF) Authors. All rights reserved.
+ * Licensed under either of Apache License 2.0 or MIT, at your option. Licenses are located in the root folder.
+ * https://kyanoslang.org
+ */
+
 //! SQLite driver: embedded engine + query builder / ORM / app_db glue.
 
 mod std;
@@ -60,6 +66,8 @@ import app_db::app_db_rollback;
 import app_db::app_db_close;
 import app_db::app_db_exec;
 
+/// With a transaction.
+/// Returns a Result containing a SimpleError or a successful Result.
 pub fn with_transaction<T>(
     db: &mut Db,
     body: fn(&mut Db) -> Result<T, SimpleError>
@@ -67,14 +75,19 @@ pub fn with_transaction<T>(
     return with_transaction_impl(db, body);
 }
 
+/// Apply ordered statements to a database.
 pub fn fixture_apply(db: &Db, statements: &Vec<string>) -> Result<(), SimpleError> {
     return apply(db, statements);
 }
 
+/// Reset a database.
+/// Returns a Result containing a SimpleError or a successful Result.
 pub fn fixture_reset(db: &Db, statements: &Vec<string>) -> Result<(), SimpleError> {
     return fixture_reset_impl(db, statements);
 }
 
+/// Open a database.
+/// Returns a Result containing a SimpleError or a successful Db.
 pub fn fixture_open(
     path: &str,
     schema: Vec<string>,
@@ -83,6 +96,8 @@ pub fn fixture_open(
     return open_fixture(path, schema, seeds);
 }
 
+/// Open a memory database.
+/// Returns a Result containing a SimpleError or a successful Db.
 pub fn fixture_open_memory(
     schema: Vec<string>,
     seeds: Vec<string>
@@ -90,61 +105,86 @@ pub fn fixture_open_memory(
     return open_memory_fixture(schema, seeds);
 }
 
+/// Open a pool.
+/// Returns a Result containing a SimpleError or a successful SqlitePool.
 pub fn open_pool(path: string, max: i32) -> Result<SqlitePool, SimpleError> {
     return pool_open(path, max);
 }
 
+/// Open a database.
+/// Returns a Result containing a SimpleError or a successful Db.
 pub fn open(path: &str) -> Result<Db, SimpleError> {
     return engine_open(path);
 }
 
 /// Open a caller-owned typed SQLite context.
+/// Returns a Result containing a SimpleError or a successful Db.
 pub fn open_context(path: &str) -> Result<Db, SimpleError> {
     return engine_open(path);
 }
 
 /// Callback metadata for explicit wiring into `app::db_backend`.
+/// Returns a string.
 pub fn db_driver_name() -> string {
     return app_db_driver_name();
 }
 
+/// Get the driver version.
+/// Returns a string.
 pub fn db_driver_version() -> string {
     return app_db_driver_version();
 }
 
+/// Get the database handle.
+/// Returns an integer.
 pub fn db_handle(db: &Db) -> i32 {
     return app_db_handle(db);
 }
 
 /// Transfer the SQLite handle to `app::db`; `db` must not be used afterward.
+/// Returns an integer.
 pub fn db_take_handle(db: &mut Db) -> i32 {
     return app_db_take_handle(db);
 }
 
+/// Ping the database.
+/// Returns an integer.
 pub fn db_ping(handle: i32) -> i32 {
     return app_db_ping(handle);
 }
 
+/// Begin a transaction.
+/// Returns an integer.
 pub fn db_begin(handle: i32) -> i32 {
     return app_db_begin(handle);
 }
 
+/// Commit a transaction.
+/// Returns an integer.
 pub fn db_commit(handle: i32) -> i32 {
     return app_db_commit(handle);
 }
 
+/// Rollback a transaction.
+/// Returns an integer.
 pub fn db_rollback(handle: i32) -> i32 {
     return app_db_rollback(handle);
 }
 
+/// Close the database.
+/// Returns an integer.
 pub fn db_close(handle: i32) -> i32 {
     return app_db_close(handle);
 }
 
+/// Execute an SQL statement.
+/// Returns an integer.
 pub fn db_exec(handle: i32, sql: string) -> i32 {
     return app_db_exec(handle, sql);
 }
 
+/// Get the migration status.
+/// Returns a Result containing a SimpleError or a successful Result.
 pub fn migration_status(
     db: &mut Db,
     migrations: &Vec<Migration>
@@ -152,6 +192,8 @@ pub fn migration_status(
     return migration_status_impl(db, migrations);
 }
 
+/// Get the migration pending status.
+/// Returns a Result containing a SimpleError or a successful Result.
 pub fn migration_pending(
     db: &mut Db,
     migrations: &Vec<Migration>
@@ -159,6 +201,8 @@ pub fn migration_pending(
     return migration_pending_impl(db, migrations);
 }
 
+/// Get the migration dry run status.
+/// Returns a Result containing a SimpleError or a successful Result.
 pub fn migration_dry_run(
     db: &mut Db,
     migrations: &Vec<Migration>
@@ -166,6 +210,8 @@ pub fn migration_dry_run(
     return migration_dry_run_impl(db, migrations);
 }
 
+/// Get the migration up status.
+/// Returns a Result containing a SimpleError or a successful Result.
 pub fn migration_up(
     db: &mut Db,
     migrations: &Vec<Migration>
@@ -173,6 +219,8 @@ pub fn migration_up(
     return migration_up_impl(db, migrations);
 }
 
+/// Get the migration down status.
+/// Returns a Result containing a SimpleError or a successful Result.
 pub fn migration_down(
     db: &mut Db,
     migrations: &Vec<Migration>
@@ -180,6 +228,8 @@ pub fn migration_down(
     return migration_down_impl(db, migrations);
 }
 
+/// Get the migration reset status.
+/// Returns a Result containing a SimpleError or a successful Result.
 pub fn migration_reset(
     db: &mut Db,
     migrations: &Vec<Migration>
@@ -187,34 +237,50 @@ pub fn migration_reset(
     return migration_reset_impl(db, migrations);
 }
 
+/// Get the model table.
+/// Returns a string.
 pub fn model_table<T>() -> string {
     return orm::model_table<T>();
 }
 
+/// Get the model primary key.
+/// Returns a string.
 pub fn model_primary_key<T>() -> string {
     return orm::model_primary_key<T>();
 }
 
+/// Get the model insert SQL.
+/// Returns a string.
 pub fn model_insert_sql<T>() -> string {
     return orm::model_insert_sql<T>();
 }
 
+/// Get the model upsert SQL.
+/// Returns a string.
 pub fn model_upsert_sql<T>() -> string {
     return orm::model_upsert_sql<T>();
 }
 
+/// Get the model ignore SQL.
+/// Returns a string.
 pub fn model_ignore_sql<T>() -> string {
     return orm::model_ignore_sql<T>();
 }
 
+/// Get the model find SQL.
+/// Returns a string.
 pub fn model_find_sql<T>() -> string {
     return orm::model_find_sql<T>();
 }
 
+/// Get the model update SQL.
+/// Returns a string.
 pub fn model_update_sql<T>() -> string {
     return orm::model_update_sql<T>();
 }
 
+/// Get the model delete SQL.
+/// Returns a string.
 pub fn model_delete_sql<T>() -> string {
     return orm::model_delete_sql<T>();
 }
@@ -226,6 +292,7 @@ pub struct BindValues {
     texts: Vec<string>,
 }
 
+/// Create a new BindValues.
 pub fn bind_values() -> BindValues {
     return BindValues {
         kinds: with_capacity<i32>(4usize),
@@ -234,13 +301,16 @@ pub fn bind_values() -> BindValues {
     };
 }
 
+/// BindValues methods.
 impl BindValues {
+    /// Push an i32 value.
     pub fn push_i32(&mut self, value: i32) {
         self.kinds.push(1);
         self.i32s.push(value);
         self.texts.push("");
     }
 
+    /// Push a text value.
     pub fn push_text(&mut self, value: string) {
         self.kinds.push(2);
         self.i32s.push(0);
@@ -254,16 +324,21 @@ pub struct RowValues {
     texts: Vec<string>,
 }
 
+/// RowValues methods.
 impl RowValues {
+    /// Get an i32 value from a column.
     pub fn column_i32(&self, col: i32) -> i32 {
         return *self.i32s.get(col as usize);
     }
 
+    /// Get a text value from a column.
     pub fn column_text(&self, col: i32) -> string {
         return clone(self.texts.get(col as usize).as_str());
     }
 }
 
+/// Apply binds to a statement.
+/// Returns a Result containing a SimpleError or a successful Result.
 fn apply_binds(statement: &Stmt, values: &BindValues) -> Result<(), SimpleError> {
     let mut i: usize = 0usize;
     while i < values.kinds.size() {
@@ -280,6 +355,8 @@ fn apply_binds(statement: &Stmt, values: &BindValues) -> Result<(), SimpleError>
     return ok;
 }
 
+/// Get row values from a statement.
+/// Returns a RowValues.
 fn row_values_from_stmt(statement: &Stmt) -> RowValues {
     let mut i32s = with_capacity<i32>(2usize);
     let mut texts = with_capacity<string>(2usize);
@@ -298,24 +375,31 @@ pub struct PersistStmt {
     stmt: Stmt,
 }
 
+/// PersistStmt methods.
 impl PersistStmt {
+    /// Bind an i32 value to a parameter.
     pub fn bind_i32(&self, index: i32, value: i32) -> Result<(), SimpleError> {
         return self.stmt.bind_i32(index, value);
     }
 
+    /// Bind a text value to a parameter.
     pub fn bind_text(&self, index: i32, value: &str) -> Result<(), SimpleError> {
         return self.stmt.bind_text(index, value);
     }
 
+    /// Get an i32 value from a column.
     pub fn column_i32(&self, col: i32) -> i32 {
         return self.stmt.column_i32(col);
     }
 
+    /// Get a text value from a column.
     pub fn column_text(&self, col: i32) -> string {
         return self.stmt.column_text(col);
     }
 }
 
+/// Execute a seed model.
+/// Returns a Result containing a SimpleError or a successful Result.
 fn execute_seed_model<T>(
     db: &mut Db,
     sql: string,
@@ -331,6 +415,7 @@ fn execute_seed_model<T>(
 }
 
 /// Seed typed models in transactional batches using generated model SQL.
+/// Returns a Result containing a SimpleError or a successful SeedReport.
 pub fn seed_models<T>(
     db: &mut Db,
     models: Vec<T>,
@@ -405,6 +490,8 @@ pub fn seed_models<T>(
     return Result::Ok(report);
 }
 
+/// Execute a bound statement.
+/// Returns a Result containing a SimpleError or a successful Result.
 fn execute_bound(db: &Db, sql: &str, values: BindValues) -> Result<(), SimpleError> {
     match db.prepare(sql) {
         Err(e) => {
@@ -456,46 +543,67 @@ pub fn model_delete<T>(db: &Db, id: i32) -> Result<(), SimpleError> {
     return ok;
 }
 
+/// Select a table.
+/// Returns a QueryBuilder.
 pub fn select(table: &str) -> QueryBuilder {
     return select_impl(table);
 }
 
+/// Insert a table.
+/// Returns a QueryBuilder.
 pub fn insert(table: &str) -> QueryBuilder {
     return insert_impl(table);
 }
 
+/// Update a table.
+/// Returns a QueryBuilder.
 pub fn update(table: &str) -> QueryBuilder {
     return update_impl(table);
 }
 
+/// Delete a table.
+/// Returns a QueryBuilder.
 pub fn delete(table: &str) -> QueryBuilder {
     return delete_impl(table);
 }
 
+/// Get the SQL for a query.
+/// Returns a string.
 pub fn query_sql(query: Query) -> string {
     return query.sql();
 }
 
+/// Prepare a query.
+/// Returns a Result containing a SimpleError or a successful BoundQuery.
 pub fn query_prepare(query: Query, db: &Db) -> Result<BoundQuery, SimpleError> {
     return query.prepare(db);
 }
 
+/// Execute a query.
+/// Returns a Result containing a SimpleError or a successful Result.
 pub fn query_execute(query: Query, db: &Db) -> Result<i32, SimpleError> {
     return query.execute(db);
 }
 
+/// Step a bound query.
+/// Returns a Result containing a SimpleError or a successful Result.
 pub fn bound_step(query: &BoundQuery) -> Result<i32, SimpleError> {
     return query.step();
 }
 
+/// Get an i32 value from a column.
 pub fn bound_column_i32(query: &BoundQuery, column: i32) -> i32 {
     return query.column_i32(column);
 }
 
+/// Get a text value from a column.
+/// Returns a string.
 pub fn bound_column_text(query: &BoundQuery, column: i32) -> string {
     return query.column_text(column);
 }
 
+/// Get a blob value from a column.
+/// Returns a Result containing a SimpleError or a successful Option<Vec<u8>>.
 pub fn bound_column_blob(query: &BoundQuery, column: i32) -> Option<Vec<u8>> {
     return query.column_blob(column);
 }

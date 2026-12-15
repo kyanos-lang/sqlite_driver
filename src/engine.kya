@@ -1,3 +1,9 @@
+/*
+ * Copyright (c) 2026 Kyanos Language Foundation (KLF) Authors. All rights reserved.
+ * Licensed under either of Apache License 2.0 or MIT, at your option. Licenses are located in the root folder.
+ * https://kyanoslang.org
+ */
+
 //! SQLite embedded engine (native; requires libsqlite3 at link time).
 //!
 //! Owns `Db`/`Stmt`/`open` for the `sqlite` package. Implements
@@ -96,6 +102,7 @@ fn require_open(id: i32) -> Result<(), SimpleError> {
     return ok_unit();
 }
 
+/// Close the database.
 fn db_close(db: &mut Db) {
     if db.id != 0 {
         if db.transaction_state != 0 {
@@ -107,6 +114,7 @@ fn db_close(db: &mut Db) {
     }
 }
 
+/// Execute an SQL statement.
 fn db_exec_id(id: i32, sql: &str) -> Result<(), SimpleError> {
     match require_open(id) {
         Err(error) => {
@@ -121,6 +129,7 @@ fn db_exec_id(id: i32, sql: &str) -> Result<(), SimpleError> {
     return ok_unit();
 }
 
+/// Begin a transaction.
 fn db_begin(db: &mut Db, sql: &str) -> Result<(), SimpleError> {
     match require_open(db.id) {
         Err(error) => {
@@ -142,6 +151,7 @@ fn db_begin(db: &mut Db, sql: &str) -> Result<(), SimpleError> {
     };
 }
 
+/// End a transaction.
 fn db_end(db: &mut Db, sql: &str) -> Result<(), SimpleError> {
     match require_open(db.id) {
         Err(error) => {
@@ -163,6 +173,7 @@ fn db_end(db: &mut Db, sql: &str) -> Result<(), SimpleError> {
     };
 }
 
+/// Bind an i32 value to a parameter.
 fn stmt_bind_i32(stmt: &Stmt, index: i32, value: i32) -> Result<(), SimpleError> {
     let rc = kyanos_sqlite_bind_i32(stmt.id, index, value);
     if rc != 0 {
@@ -171,6 +182,7 @@ fn stmt_bind_i32(stmt: &Stmt, index: i32, value: i32) -> Result<(), SimpleError>
     return ok_unit();
 }
 
+/// Bind a blob value to a parameter.
 fn stmt_bind_blob(stmt: &Stmt, index: i32, data: &[u8]) -> Result<(), SimpleError> {
     let rc = kyanos_sqlite_bind_blob(stmt.id, index, slice_ptr(data), len(data));
     if rc != 0 {
@@ -179,6 +191,7 @@ fn stmt_bind_blob(stmt: &Stmt, index: i32, data: &[u8]) -> Result<(), SimpleErro
     return ok_unit();
 }
 
+/// Bind a text value to a parameter.
 fn stmt_bind_text(stmt: &Stmt, index: i32, value: &str) -> Result<(), SimpleError> {
     let rc = kyanos_sqlite_bind_text(stmt.id, index, ffi_view(value));
     if rc != 0 {
@@ -187,6 +200,7 @@ fn stmt_bind_text(stmt: &Stmt, index: i32, value: &str) -> Result<(), SimpleErro
     return ok_unit();
 }
 
+/// Step the statement.
 fn stmt_step(stmt: &Stmt) -> Result<i32, SimpleError> {
     let rc = kyanos_sqlite_step(stmt.id);
     if rc < 0 {
@@ -196,6 +210,7 @@ fn stmt_step(stmt: &Stmt) -> Result<i32, SimpleError> {
     return ok;
 }
 
+/// Reset the statement.
 fn stmt_reset(stmt: &Stmt) -> Result<(), SimpleError> {
     let rc = kyanos_sqlite_reset(stmt.id);
     if rc != 0 {
@@ -204,6 +219,7 @@ fn stmt_reset(stmt: &Stmt) -> Result<(), SimpleError> {
     return ok_unit();
 }
 
+/// Get a blob value from a column.
 fn stmt_column_blob(stmt: &Stmt, col: i32) -> Option<Vec<u8>> {
     let sz = kyanos_sqlite_column_blob_size(stmt.id, col);
     if sz <= 0 {
@@ -223,6 +239,7 @@ fn stmt_column_blob(stmt: &Stmt, col: i32) -> Option<Vec<u8>> {
     return Option::Some(out);
 }
 
+/// Map a result to a store error.
 fn map_unit(res: Result<(), SimpleError>) -> Result<(), StoreError> {
     match res {
         Err(e) => {
@@ -234,6 +251,7 @@ fn map_unit(res: Result<(), SimpleError>) -> Result<(), StoreError> {
     };
 }
 
+/// Map a result to a store error.
 fn map_step(res: Result<i32, SimpleError>) -> Result<i32, StoreError> {
     match res {
         Err(e) => {

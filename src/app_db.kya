@@ -1,3 +1,9 @@
+/*
+ * Copyright (c) 2026 Kyanos Language Foundation (KLF) Authors. All rights reserved.
+ * Licensed under either of Apache License 2.0 or MIT, at your option. Licenses are located in the root folder.
+ * https://kyanoslang.org
+ */
+
 //! SQLite callbacks for the neutral `app::db` lifecycle contract.
 //!
 //! This module does not depend on `app`; applications wire these callbacks
@@ -11,38 +17,56 @@ import engine::Db;
 extern "C" fn kyanos_sqlite_close(db: i32);
 extern "C" fn kyanos_sqlite_exec(db: i32, sql: string) -> i32;
 
+/// Get the driver name.
+/// Returns a string.
 pub fn app_db_driver_name() -> string {
     return "sqlite";
 }
 
+/// Get the driver version.
+/// Returns a string.
 pub fn app_db_driver_version() -> string {
     return "3";
 }
 
+/// Get the database handle.
+/// Returns an integer.
 pub fn app_db_handle(db: &Db) -> i32 {
     return db.raw_handle();
 }
 
+/// Take the database handle.
+/// Returns an integer.
 pub fn app_db_take_handle(db: &mut Db) -> i32 {
     return db.take_handle();
 }
 
+/// Ping the database.
+/// Returns an integer.
 pub fn app_db_ping(handle: i32) -> i32 {
     return kyanos_sqlite_exec(handle, "SELECT 1");
 }
 
+/// Begin a transaction.
+/// Returns an integer.
 pub fn app_db_begin(handle: i32) -> i32 {
     return kyanos_sqlite_exec(handle, "BEGIN");
 }
 
+/// Commit a transaction.
+/// Returns an integer.
 pub fn app_db_commit(handle: i32) -> i32 {
     return kyanos_sqlite_exec(handle, "COMMIT");
 }
 
+/// Rollback a transaction.
+/// Returns an integer.
 pub fn app_db_rollback(handle: i32) -> i32 {
     return kyanos_sqlite_exec(handle, "ROLLBACK");
 }
 
+/// Close the database.
+/// Returns an integer.
 pub fn app_db_close(handle: i32) -> i32 {
     if handle != 0 {
         kyanos_sqlite_close(handle);

@@ -1,3 +1,9 @@
+/*
+ * Copyright (c) 2026 Kyanos Language Foundation (KLF) Authors. All rights reserved.
+ * Licensed under either of Apache License 2.0 or MIT, at your option. Licenses are located in the root folder.
+ * https://kyanoslang.org
+ */
+
 //! Deterministic SQLite fixture and seed helpers.
 
 mod std;
@@ -8,6 +14,7 @@ import std::error::SimpleError;
 import std::result::Result;
 import std::vec::Vec;
 
+/// Apply ordered statements to a database.
 fn apply_statements(db: &Db, statements: &Vec<string>) -> Result<(), SimpleError> {
     let mut i: usize = 0usize;
     while i < statements.size() {

@@ -1,3 +1,9 @@
+/*
+ * Copyright (c) 2026 Kyanos Language Foundation (KLF) Authors. All rights reserved.
+ * Licensed under either of Apache License 2.0 or MIT, at your option. Licenses are located in the root folder.
+ * https://kyanoslang.org
+ */
+
 //! Compile-time SQLite model metadata and CRUD SQL templates.
 //!
 //! The `orm::model_*_sql<T>()` calls are compiler intrinsics.  They expand
@@ -24,6 +30,7 @@ pub fn model_upsert_sql<T>() -> string {
     return "";
 }
 
+/// Return a parameterized INSERT ... IGNORE statement for `T`.
 pub fn model_ignore_sql<T>() -> string {
     return "";
 }

@@ -1,3 +1,9 @@
+/*
+ * Copyright (c) 2026 Kyanos Language Foundation (KLF) Authors. All rights reserved.
+ * Licensed under either of Apache License 2.0 or MIT, at your option. Licenses are located in the root folder.
+ * https://kyanoslang.org
+ */
+
 //! Result-scoped SQLite transactions.
 
 mod std;
@@ -7,14 +13,20 @@ import engine::Db;
 import std::error::SimpleError;
 import std::result::Result;
 
+/// Begin a transaction.
+/// Returns a Result containing a SimpleError or a successful Result.
 fn begin_tx(db: &mut Db) -> Result<(), SimpleError> {
     return db.begin_transaction();
 }
 
+/// Commit a transaction.
+/// Returns a Result containing a SimpleError or a successful Result.
 fn commit_tx(db: &mut Db) -> Result<(), SimpleError> {
     return db.commit_transaction();
 }
 
+/// Rollback a transaction.
+/// Returns a Result containing a SimpleError or a successful Result.
 fn rollback_tx(db: &mut Db) -> Result<(), SimpleError> {
     return db.rollback_transaction();
 }

@@ -1,3 +1,9 @@
+/*
+ * Copyright (c) 2026 Kyanos Language Foundation (KLF) Authors. All rights reserved.
+ * Licensed under either of Apache License 2.0 or MIT, at your option. Licenses are located in the root folder.
+ * https://kyanoslang.org
+ */
+
 //! Durable embedded migrations for SQLite.
 
 mod std;
@@ -30,10 +36,14 @@ pub const ERR_DRIFT: i32 = 2102;
 pub const ERR_MISSING: i32 = 2103;
 pub const ERR_EMPTY: i32 = 2104;
 
+/// Create a migration error.
+/// Returns a SimpleError.
 fn migration_error(code: i32, message: string) -> SimpleError {
     return error_new(ErrorKind::Other(), code, message);
 }
 
+/// Validate the migration definitions.
+/// Returns a Result containing a SimpleError or a successful Result.
 fn validate_definitions(migrations: &Vec<Migration>) -> Result<(), SimpleError> {
     match validate(migrations) {
         Err(_) => {
@@ -49,6 +59,8 @@ fn validate_definitions(migrations: &Vec<Migration>) -> Result<(), SimpleError> 
     };
 }
 
+/// Create a history table.
+/// Returns a Result containing a SimpleError or a successful Result.
 fn create_history(db: &mut Db) -> Result<(), SimpleError> {
     return db.exec(
         "CREATE TABLE IF NOT EXISTS kyanos_schema_migrations " +
@@ -57,6 +69,8 @@ fn create_history(db: &mut Db) -> Result<(), SimpleError> {
     );
 }
 
+/// Load the history table.
+/// Returns a Vec<AppliedMigration>.
 fn load_history(db: &mut Db) -> Vec<AppliedMigration> {
     let mut out = with_capacity<AppliedMigration>(0);
     match db.prepare(
@@ -90,6 +104,8 @@ fn load_history(db: &mut Db) -> Vec<AppliedMigration> {
     return out;
 }
 
+/// Verify the history table.
+/// Returns a Result containing a SimpleError or a successful Result.
 fn verify_history(
     migrations: &Vec<Migration>,
     applied: &Vec<AppliedMigration>
@@ -111,6 +127,8 @@ fn verify_history(
     return ok;
 }
 
+/// Record an applied migration.
+/// Returns a Result containing a SimpleError or a successful Result.
 fn record_applied(
     db: &mut Db,
     migration: &Migration,
@@ -129,6 +147,8 @@ fn record_applied(
     return ok;
 }
 
+/// Delete an applied migration.
+/// Returns a Result containing a SimpleError or a successful Result.
 fn delete_applied(db: &mut Db, version: i32) -> Result<(), SimpleError> {
     let statement = db.prepare("DELETE FROM kyanos_schema_migrations WHERE version = ?")?;
     statement.bind_i32(1, version)?;
@@ -137,6 +157,8 @@ fn delete_applied(db: &mut Db, version: i32) -> Result<(), SimpleError> {
     return ok;
 }
 
+/// Rollback a transaction.
+/// Returns a Result containing a SimpleError or a successful Result.
 fn rollback(db: &mut Db) {
     match db.rollback_transaction() {
         Err(_) => {}
@@ -144,6 +166,8 @@ fn rollback(db: &mut Db) {
     };
 }
 
+/// Finish a commit.
+/// Returns a Result containing a SimpleError or a successful MigrationReport.
 fn finish_commit(
     db: &mut Db,
     report: MigrationReport
@@ -320,6 +344,7 @@ pub fn down(
 }
 
 /// Roll back every applied migration in descending version order.
+/// Returns a Result containing a SimpleError or a successful MigrationReport.
 pub fn reset(
     db: &mut Db,
     migrations: &Vec<Migration>

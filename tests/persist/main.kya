@@ -1,3 +1,9 @@
+/*
+ * Copyright (c) 2026 Kyanos Language Foundation (KLF) Authors. All rights reserved.
+ * Licensed under either of Apache License 2.0 or MIT, at your option. Licenses are located in the root folder.
+ * https://kyanoslang.org
+ */
+
 //! Library-consumer persist shape: `mod sqlite` verbs plus a local round-trip.
 
 mod std;
@@ -30,11 +36,15 @@ struct Person {
     name: string,
 }
 
+/// Fail the test.
+/// Prints a message and exits with status 1.
 fn fail(message: &str) {
     println(message);
     exit(1);
 }
 
+/// Bind values for a write operation.
+/// Returns a BindValues.
 fn persist_bind_write(model: &Person) -> BindValues {
     let mut values = bind_values();
     values.push_i32(model.id);
@@ -42,6 +52,8 @@ fn persist_bind_write(model: &Person) -> BindValues {
     return values;
 }
 
+/// Bind values for an update operation.
+/// Returns a BindValues.
 fn persist_bind_update(model: &Person) -> BindValues {
     let mut values = bind_values();
     values.push_text(clone(model.name.as_str()));
@@ -49,6 +61,8 @@ fn persist_bind_update(model: &Person) -> BindValues {
     return values;
 }
 
+/// Read a person from a row.
+/// Returns a Person.
 fn persist_read(row: &RowValues) -> Person {
     return Person {
         id: row.column_i32(0),
@@ -56,6 +70,8 @@ fn persist_read(row: &RowValues) -> Person {
     };
 }
 
+/// Round-trip a person through the database.
+/// Returns a bool.
 fn persist_round_trip(db: &Db) -> bool {
     if db.exec("DROP TABLE IF EXISTS people;").is_err()
         || db.exec("CREATE TABLE people (id INTEGER PRIMARY KEY, name TEXT);").is_err() {

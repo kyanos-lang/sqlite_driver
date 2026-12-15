@@ -1,4 +1,10 @@
-//! Parameterized SQLite query builder.
+/*
+ * Copyright (c) 2026 Kyanos Language Foundation (KLF) Authors. All rights reserved.
+ * Licensed under either of Apache License 2.0 or MIT, at your option. Licenses are located in the root folder.
+ * https://kyanoslang.org
+ */
+
+//! Parameterised SQLite query builder.
 
 mod std;
 
@@ -39,6 +45,8 @@ pub struct Value {
     text_value: string,
 }
 
+/// Create an i32 value.
+/// Returns a Value.
 fn value_i32_param(value: i32) -> Value {
     return Value {
         kind: VALUE_I32,
@@ -47,6 +55,8 @@ fn value_i32_param(value: i32) -> Value {
     };
 }
 
+/// Create a text value.
+/// Returns a Value.
 fn value_text_param(value: string) -> Value {
     return Value {
         kind: VALUE_TEXT,
@@ -55,6 +65,8 @@ fn value_text_param(value: string) -> Value {
     };
 }
 
+/// Create a blob value.
+/// Returns a Value.
 fn value_blob_param(value: Vec<u8>) -> Value {
     return Value {
         kind: VALUE_BLOB,
@@ -63,6 +75,7 @@ fn value_blob_param(value: Vec<u8>) -> Value {
     };
 }
 
+/// A predicate is a column, operator, and value.
 struct Predicate {
     column: string,
     op: string,
@@ -93,18 +106,26 @@ pub struct BoundQuery {
     params: Vec<Value>,
 }
 
+/// Create a query error.
+/// Returns a SimpleError.
 fn query_error(code: i32) -> SimpleError {
     return error_from_code(ErrorKind::Other(), code);
 }
 
+/// Check if a character is a valid identifier start.
+/// Returns a bool.
 fn is_ident_start(c: u8) -> bool {
     return is_ascii_alpha(c) || c == 95u8;
 }
 
+/// Check if a character is a valid identifier continuation.
+/// Returns a bool.
 fn is_ident_cont(c: u8) -> bool {
     return is_ascii_alnum(c) || c == 95u8;
 }
 
+/// Check if a string is a valid identifier.
+/// Returns a bool.
 fn valid_identifier(name: &str) -> bool {
     let n = len(name);
     if n == 0 || !is_ident_start(name[0]) {
@@ -120,6 +141,8 @@ fn valid_identifier(name: &str) -> bool {
     return true;
 }
 
+/// Check if a string is a valid column name.
+/// Returns a bool.
 fn valid_column(name: &str, allow_star: bool) -> bool {
     if allow_star && name == "*" {
         return true;
@@ -127,6 +150,8 @@ fn valid_column(name: &str, allow_star: bool) -> bool {
     return valid_identifier(name);
 }
 
+/// Check if a string is a valid operator.
+/// Returns a bool.
 fn valid_operator(op: &str) -> bool {
     return op == "="
         || op == "!="
@@ -137,6 +162,8 @@ fn valid_operator(op: &str) -> bool {
         || op == ">=";
 }
 
+/// Get the SQL for a list of columns.
+/// Returns a Result containing a SimpleError or a successful string.
 fn columns_sql(columns: &mut Vec<string>, allow_star: bool) -> Result<string, SimpleError> {
     if columns.is_empty() {
         return Result::Err(query_error(ERR_EMPTY_COLUMNS));
@@ -158,6 +185,8 @@ fn columns_sql(columns: &mut Vec<string>, allow_star: bool) -> Result<string, Si
     return Result::Ok(out);
 }
 
+/// Append predicates to a SQL string.
+/// Returns a Result containing a SimpleError or a successful string.
 fn append_predicates(
     predicates: &mut Vec<Predicate>,
     sql: string,
@@ -185,6 +214,8 @@ fn append_predicates(
     return Result::Ok(out);
 }
 
+/// Create a new query builder.
+/// Returns a QueryBuilder.
 fn new_builder(kind: i32, table: string) -> QueryBuilder {
     return QueryBuilder {
         kind: kind,
@@ -199,27 +230,33 @@ fn new_builder(kind: i32, table: string) -> QueryBuilder {
 }
 
 /// Start a SELECT query. Add columns with `column`, then call `build`.
+/// Returns a QueryBuilder.
 pub fn select(table: &str) -> QueryBuilder {
     return new_builder(KIND_SELECT, clone(table));
 }
 
 /// Start an INSERT query. Add columns and values, then call `build`.
+/// Returns a QueryBuilder.
 pub fn insert(table: &str) -> QueryBuilder {
     return new_builder(KIND_INSERT, clone(table));
 }
 
 /// Start an UPDATE query. Add assignments and predicates, then call `build`.
+/// Returns a QueryBuilder.
 pub fn update(table: &str) -> QueryBuilder {
     return new_builder(KIND_UPDATE, clone(table));
 }
 
 /// Start a DELETE query. Add at least one predicate, then call `build`.
+/// Returns a QueryBuilder.
 pub fn delete(table: &str) -> QueryBuilder {
     return new_builder(KIND_DELETE, clone(table));
 }
 
+/// QueryBuilder methods.
 impl QueryBuilder {
     /// Add a selected, inserted, or updated column.
+    /// Returns a QueryBuilder.
     pub fn column(&mut self, name: &str) {
         self.columns.push(clone(name));
     }
@@ -371,6 +408,8 @@ impl QueryBuilder {
     }
 }
 
+/// Bind a value to a statement.
+/// Returns a Result containing a SimpleError or a successful Result.
 fn bind_value(stmt: &Stmt, index: i32, value: &Value) -> Result<(), SimpleError> {
     if value.kind == VALUE_I32 {
         return stmt.bind_i32(index, value.i32_value);
@@ -381,18 +420,22 @@ fn bind_value(stmt: &Stmt, index: i32, value: &Value) -> Result<(), SimpleError>
     return Result::Err(query_error(ERR_MISSING_VALUES));
 }
 
+/// Query methods.
 impl Query {
-    /// Return a copy of the rendered SQL text.
+    /// Get the SQL text.
+    /// Returns a string.
     pub fn sql(&self) -> string {
         return clone(self.sql_text.as_str());
     }
 
-    /// Number of ordered parameters.
+    /// Get the number of ordered parameters.
+    /// Returns a usize.
     pub fn param_count(&self) -> usize {
         return self.params.size();
     }
 
     /// Prepare and bind while retaining blob storage for SQLite's static bind ABI.
+    /// Returns a Result containing a SimpleError or a successful BoundQuery.
     pub fn prepare(self, db: &Db) -> Result<BoundQuery, SimpleError> {
         let stmt = db.prepare(self.sql_text.as_str())?;
         let params = self.params;
@@ -408,30 +451,41 @@ impl Query {
     }
 
     /// Execute one-step statements and return SQLite's step code.
+    /// Returns a Result containing a SimpleError or a successful i32.
     pub fn execute(self, db: &Db) -> Result<i32, SimpleError> {
         let bound = self.prepare(db)?;
         return bound.step();
     }
 }
 
+/// BoundQuery methods.
 impl BoundQuery {
     /// Step the statement: 1 means a row, 0 means done.
+    /// Returns a Result containing a SimpleError or a successful i32.
     pub fn step(&self) -> Result<i32, SimpleError> {
         return self.stmt.step();
     }
 
+    /// Reset the statement.
+    /// Returns a Result containing a SimpleError or a successful Result.
     pub fn reset(&self) -> Result<(), SimpleError> {
         return self.stmt.reset();
     }
 
+    /// Get an i32 value from a column.
+    /// Returns an i32.
     pub fn column_i32(&self, column: i32) -> i32 {
         return self.stmt.column_i32(column);
     }
 
+    /// Get a text value from a column.
+    /// Returns a string.
     pub fn column_text(&self, column: i32) -> string {
         return self.stmt.column_text(column);
     }
 
+    /// Get a blob value from a column.
+    /// Returns a Result containing a SimpleError or a successful Option<Vec<u8>>.
     pub fn column_blob(&self, column: i32) -> Option<Vec<u8>> {
         return self.stmt.column_blob(column);
     }

@@ -1,4 +1,12 @@
-//! Dogfood: parameterized INSERT and SELECT over package engine.
+/*
+ * Copyright (c) 2026 Kyanos Language Foundation (KLF) Authors. All rights reserved.
+ * Licensed under either of Apache License 2.0 or MIT, at your option. Licenses are located in the root folder.
+ * https://kyanoslang.org
+ */
+
+//! Parameterised INSERT and SELECT over package engine.
+/// This is a smoke test for the SQLite driver.
+
 
 mod std;
 mod engine;
@@ -37,6 +45,7 @@ import app_db::app_db_commit;
 import app_db::app_db_rollback;
 import app_db::app_db_exec;
 
+/// A person.
 #[orm(table = "people")]
 struct Person {
     #[orm(primary_key)]
@@ -45,6 +54,8 @@ struct Person {
     name: string,
 }
 
+/// Fail the test.
+/// Prints a message and exits with status 1.
 fn fail(message: &str) {
     println(message);
     exit(1);
@@ -82,6 +93,8 @@ fn main() {
     println("sqlite_query_builder_ok");
 }
 
+/// Smoke test the app db adapter.
+/// Returns a bool.
 fn adapter_smoke(db: &Db) -> bool {
     let handle = app_db_handle(db);
     return app_db_driver_name() == "sqlite"
@@ -95,6 +108,8 @@ fn adapter_smoke(db: &Db) -> bool {
         && app_db_commit(handle) == 0;
 }
 
+/// Smoke test the orm metadata.
+/// Returns a bool.
 fn orm_smoke() -> bool {
     return orm::model_table<Person>() == "people"
         && orm::model_primary_key<Person>() == "id"
@@ -109,6 +124,8 @@ fn orm_smoke() -> bool {
         && orm::model_delete_sql<Person>() == "DELETE FROM people WHERE id = ?";
 }
 
+/// Smoke test the fixture manager.
+/// Returns a bool.
 fn fixture_smoke() -> bool {
     let mut schema = with_capacity<string>(1usize);
     schema.push("CREATE TABLE seeded (id INTEGER, name TEXT);");
@@ -142,6 +159,8 @@ fn fixture_smoke() -> bool {
     };
 }
 
+/// Smoke test the pool manager.
+/// Returns a bool.
 fn pool_smoke() -> bool {
     match pool::pool_open("/tmp/kyanos_sqlite_pool.db", 2) {
         Err(_) => {
@@ -233,6 +252,8 @@ fn pool_smoke() -> bool {
     };
 }
 
+/// Smoke test the database.
+/// Returns a bool.
 fn smoke_db(db: &Db) -> bool {
     match db.exec("DROP TABLE IF EXISTS people;") {
         Err(_) => {
@@ -371,6 +392,8 @@ fn smoke_db(db: &Db) -> bool {
     };
 }
 
+/// Smoke test the typed transaction manager.
+/// Returns a Db.
 fn typed_transaction_smoke(db: Db) -> Db {
     let mut context = db;
     match context.begin_transaction() {
@@ -454,6 +477,8 @@ fn typed_transaction_smoke(db: Db) -> Db {
     return context;
 }
 
+/// Smoke test the migration manager.
+/// Returns a Db.
 fn migration_smoke(db: Db) -> Db {
     let mut context = db;
     let mut definitions = with_capacity<Migration>(2usize);
@@ -549,10 +574,14 @@ fn migration_smoke(db: Db) -> Db {
     return context;
 }
 
+/// Smoke test the transaction commit.
+/// Returns a Result containing a SimpleError or a successful Result.
 fn tx_commit(db: &mut Db) -> Result<(), SimpleError> {
     return db.exec("INSERT INTO people (id, name) VALUES (11, 'committed')");
 }
 
+/// Smoke test the transaction rollback.
+/// Returns a Result containing a SimpleError or a successful Result.
 fn tx_rollback(db: &mut Db) -> Result<(), SimpleError> {
     match db.exec("INSERT INTO people (id, name) VALUES (12, 'rolled back')") {
         Err(error) => {
@@ -564,6 +593,8 @@ fn tx_rollback(db: &mut Db) -> Result<(), SimpleError> {
     };
 }
 
+/// Smoke test the has person.
+/// Returns a bool.
 fn has_person(db: &Db, id: i32) -> bool {
     match db.prepare("SELECT id FROM people WHERE id = ?") {
         Err(_) => {
