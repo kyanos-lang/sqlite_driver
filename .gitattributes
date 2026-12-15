@@ -1,0 +1,12 @@
+# GitHub Linguist does not know .kya yet, so those sources are ignored and
+# Shell/Python/LLVM tooling wins the language bar. Exclude that noise from stats.
+# Do not use linguist-language=Kyanos — unknown names are ignored by Linguist.
+*.sh linguist-vendored
+*.py linguist-vendored
+*.ll linguist-generated
+*.bin linguist-generated
+*.txt linguist-vendored
+scripts/** linguist-vendored
+target/** linguist-vendored
+data/** linguist-vendored
+src/generated/** linguist-generated

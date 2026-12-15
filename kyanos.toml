@@ -1,0 +1,17 @@
+[package]
+name = "sqlite"
+version = "0.2.1"
+entry = "src/lib.kya"
+kyanos = "1.0.105"
+repository = "github.com/kyanos-lang/sqlite_driver"
+
+[layout]
+archetype = "library"
+
+# Point `app` at your local checkout or an installed share/pkgs copy.
+# Feature `db` is opt-in on `app`; consumers that use Migration / PoolMetrics
+# must enable `db` on their own app dependency as well.
+[dependencies.app]
+path = "../../kyanoslang_org/kapp"
+default-features = false
+features = ["db"]
