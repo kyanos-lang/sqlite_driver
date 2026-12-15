@@ -32,9 +32,9 @@ mod std;
 mod sqlite;
 
 import sqlite::engine::Db;
-import sqlite::open_context;
 import sqlite::select;
 import std::error::SimpleError;
+import std::io::println;
 import std::result::Result;
 
 fn load(db: &Db) -> Result<(), SimpleError> {
